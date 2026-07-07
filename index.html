@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mon Budget Juillet</title>
+<title>Mon Budget</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,sans-serif;background:#0f1117;color:#f0f0f0;padding-bottom:20px}
+body{font-family:-apple-system,sans-serif;background:#0f1117;color:#f0f0f0;padding-bottom:30px}
 .header{background:linear-gradient(135deg,#1a1d2e,#252840);padding:24px 16px 16px;margin-bottom:16px}
 .header h1{font-size:22px;font-weight:700;margin-bottom:4px}
 .header .sub{font-size:11px;color:#888;margin-bottom:14px}
@@ -31,11 +31,22 @@ body{font-family:-apple-system,sans-serif;background:#0f1117;color:#f0f0f0;paddi
 .btn{width:100%;padding:12px;border-radius:10px;border:none;background:linear-gradient(135deg,#6c8ef5,#a78bfa);color:#fff;font-weight:700;font-size:15px;cursor:pointer;margin-top:4px}
 .section-title{font-size:11px;color:#888;letter-spacing:1px;text-transform:uppercase;margin:16px 12px 6px}
 .save-msg{font-size:11px;color:#27ae60;text-align:center;margin-bottom:8px;height:16px}
+.actions{display:flex;gap:10px;margin:0 12px 16px}
+.btn-export{flex:1;padding:12px;border-radius:10px;border:1px solid #27ae60;background:#1a1d2e;color:#27ae60;font-weight:700;font-size:14px;cursor:pointer}
+.btn-reset{flex:1;padding:12px;border-radius:10px;border:1px solid #e74c3c;background:#1a1d2e;color:#e74c3c;font-weight:700;font-size:14px;cursor:pointer}
+.archives{background:#1a1d2e;border-radius:10px;margin:0 12px 8px;padding:14px;border:1px solid #2a2d3e}
+.archives h3{font-size:13px;font-weight:700;margin-bottom:10px;color:#888}
+.archive-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #2a2d3e;font-size:12px}
+.archive-item:last-child{border-bottom:none}
+.month-selector{display:flex;gap:8px;margin:0 12px 12px;align-items:center}
+.month-selector select{flex:1;background:#1a1d2e;border:1px solid #2a2d3e;border-radius:8px;padding:8px;color:#f0f0f0;font-size:13px}
+.month-selector label{font-size:11px;color:#888;white-space:nowrap}
 </style>
 </head>
 <body>
+
 <div class="header">
-  <div class="sub">SOCIÉTÉ GÉNÉRALE · JUILLET 2026</div>
+  <div class="sub" id="h-sub">SOCIÉTÉ GÉNÉRALE · JUILLET 2026</div>
   <h1>Mon Budget 💰</h1>
   <div class="stats">
     <div class="stat"><label>Budget</label><span>700 €</span></div>
@@ -44,6 +55,24 @@ body{font-family:-apple-system,sans-serif;background:#0f1117;color:#f0f0f0;paddi
   </div>
   <div class="bar"><div class="bar-fill" id="g-bar" style="width:0%;background:#27ae60"></div></div>
   <div class="pct" id="g-pct">0% utilisé</div>
+</div>
+
+<div class="month-selector">
+  <label>Mois actif :</label>
+  <select id="month-select" onchange="switchMonth()">
+    <option value="Juillet 2026">Juillet 2026</option>
+    <option value="Août 2026">Août 2026</option>
+    <option value="Septembre 2026">Septembre 2026</option>
+    <option value="Octobre 2026">Octobre 2026</option>
+    <option value="Novembre 2026">Novembre 2026</option>
+    <option value="Décembre 2026">Décembre 2026</option>
+    <option value="Janvier 2027">Janvier 2027</option>
+    <option value="Février 2027">Février 2027</option>
+    <option value="Mars 2027">Mars 2027</option>
+    <option value="Avril 2027">Avril 2027</option>
+    <option value="Mai 2027">Mai 2027</option>
+    <option value="Juin 2027">Juin 2027</option>
+  </select>
 </div>
 
 <div class="form">
@@ -65,11 +94,17 @@ body{font-family:-apple-system,sans-serif;background:#0f1117;color:#f0f0f0;paddi
   <div class="save-msg" id="save-msg"></div>
 </div>
 
+<div class="actions">
+  <button class="btn-export" onclick="exportMonth()">📥 Exporter</button>
+  <button class="btn-reset" onclick="resetMonth()">🔄 Nouveau mois</button>
+</div>
+
 <div class="section-title">📊 Catégories</div>
 <div id="cats"></div>
-
 <div class="section-title">📋 Dernières dépenses</div>
 <div id="history"></div>
+<div class="section-title">🗂️ Historique des mois</div>
+<div class="archives"><h3>Mois archivés</h3><div id="archives-list"></div></div>
 
 <script>
 var BUDGET=700;
@@ -82,20 +117,27 @@ var CATS={
   imprevu:{label:"⚡ Imprévus",budget:30,color:"#16a085"},
   reserve:{label:"🔒 Réserve",budget:65,color:"#7f8c8d"}
 };
+var currentMonth=localStorage.getItem("current_month")||"Juillet 2026";
+function getKey(m){return "bj_"+m.replace(/ /g,"_");}
+function load(m){try{return JSON.parse(localStorage.getItem(getKey(m))||"[]");}catch(e){return[];}}
+function save(m,t){localStorage.setItem(getKey(m),JSON.stringify(t));}
+function pct(s,b){return Math.min(100,Math.round(s/b*100));}
+function bc(p){return p>=100?"#e74c3c":p>=80?"#e67e22":"#27ae60";}
+function fmt(n){return n.toFixed(2)+" €";}
+function sum(arr){return arr.reduce(function(s,t){return s+t.amount;},0);}
+var txs=load(currentMonth);
+document.getElementById("month-select").value=currentMonth;
 
-function load(){try{return JSON.parse(localStorage.getItem("bj26")||"[]")}catch(e){return[]}}
-function save(t){localStorage.setItem("bj26",JSON.stringify(t))}
-function pct(s,b){return Math.min(100,Math.round(s/b*100))}
-function bc(p){return p>=100?"#e74c3c":p>=80?"#e67e22":"#27ae60"}
-function fmt(n){return n.toFixed(2)+" €"}
-function sum(arr){return arr.reduce(function(s,t){return s+t.amount},0)}
-
-var txs=load();
+function switchMonth(){
+  currentMonth=document.getElementById("month-select").value;
+  localStorage.setItem("current_month",currentMonth);
+  txs=load(currentMonth);
+  render();
+}
 
 function render(){
-  var spent=sum(txs);
-  var rem=BUDGET-spent;
-  var p=pct(spent,BUDGET);
+  document.getElementById("h-sub").textContent="SOCIÉTÉ GÉNÉRALE · "+currentMonth.toUpperCase();
+  var spent=sum(txs),rem=BUDGET-spent,p=pct(spent,BUDGET);
   document.getElementById("h-spent").textContent=fmt(spent);
   document.getElementById("h-spent").style.color=spent>BUDGET?"#e74c3c":"#e67e22";
   document.getElementById("h-rem").textContent=fmt(rem);
@@ -103,13 +145,11 @@ function render(){
   document.getElementById("g-bar").style.width=p+"%";
   document.getElementById("g-bar").style.background=bc(p);
   document.getElementById("g-pct").textContent=p+"% utilisé";
-
   var ch="";
   Object.keys(CATS).forEach(function(id){
     var cat=CATS[id];
-    var s=sum(txs.filter(function(t){return t.category===id}));
-    var p2=pct(s,cat.budget);
-    var rest=cat.budget-s;
+    var s=sum(txs.filter(function(t){return t.category===id;}));
+    var p2=pct(s,cat.budget),rest=cat.budget-s;
     var warn=p2>=100?'<span style="color:#e74c3c">⚠️ Dépassé</span>':p2>=80?'<span style="color:#e67e22">⚠️ Attention</span>':"";
     ch+='<div class="card"><div class="card-row"><div class="card-title">'+cat.label+'</div>'
       +'<div class="card-amt"><b style="color:'+(p2>=100?"#e74c3c":"#f0f0f0")+'">'+s.toFixed(0)+'€</b>'
@@ -118,10 +158,8 @@ function render(){
       +'<div class="card-foot"><span>Reste : '+Math.max(0,rest).toFixed(0)+'€</span>'+warn+'</div></div>';
   });
   document.getElementById("cats").innerHTML=ch;
-
   var hh="";
-  var sorted=txs.slice().reverse().slice(0,10);
-  sorted.forEach(function(t){
+  txs.slice().reverse().slice(0,15).forEach(function(t){
     var cat=CATS[t.category];
     hh+='<div class="card" style="display:flex;align-items:center;gap:10px">'
       +'<div style="font-size:20px">'+cat.label.split(" ")[0]+'</div>'
@@ -132,6 +170,26 @@ function render(){
       +'</div>';
   });
   document.getElementById("history").innerHTML=hh||'<div style="text-align:center;color:#555;padding:20px;font-size:13px">Aucune dépense</div>';
+  var months=[],i;
+  for(i=0;i<localStorage.length;i++){
+    var k=localStorage.key(i);
+    if(k&&k.startsWith("bj_")&&k!==getKey(currentMonth)){
+      var m=k.replace("bj_","").replace(/_/g," ");
+      var d=load(m);
+      if(d.length>0) months.push({month:m,total:sum(d),count:d.length});
+    }
+  }
+  if(months.length===0){
+    document.getElementById("archives-list").innerHTML='<div style="font-size:12px;color:#555">Aucun mois archivé pour l\'instant.</div>';
+  } else {
+    var ah="";
+    months.forEach(function(m){
+      ah+='<div class="archive-item"><div><div style="font-weight:600;color:#f0f0f0">'+m.month+'</div>'
+        +'<div style="color:#555">'+m.count+' dépenses</div></div>'
+        +'<div style="color:#e67e22;font-weight:700">'+fmt(m.total)+'</div></div>';
+    });
+    document.getElementById("archives-list").innerHTML=ah;
+  }
 }
 
 function addTx(){
@@ -140,21 +198,58 @@ function addTx(){
   var cat=document.getElementById("f-cat").value;
   if(!label||isNaN(amount)||amount<=0)return;
   txs.push({id:Date.now(),label:label,amount:amount,category:cat,date:new Date().toLocaleDateString("fr-FR")});
-  save(txs);
+  save(currentMonth,txs);
   document.getElementById("f-label").value="";
   document.getElementById("f-amount").value="";
   document.getElementById("save-msg").textContent="✓ Sauvegardé !";
-  setTimeout(function(){document.getElementById("save-msg").textContent=""},2000);
+  setTimeout(function(){document.getElementById("save-msg").textContent="";},2000);
   render();
 }
 
 function del(id){
-  if(!confirm("Supprimer ?"))return;
-  txs=txs.filter(function(t){return t.id!==id});
-  save(txs);
-  render();
+  if(!confirm("Supprimer cette dépense ?"))return;
+  txs=txs.filter(function(t){return t.id!==id;});
+  save(currentMonth,txs);render();
 }
 
+function exportMonth(){
+  if(txs.length===0){alert("Aucune dépense à exporter.");return;}
+  var lines=["BUDGET "+currentMonth.toUpperCase(),"Exporté le "+new Date().toLocaleDateString("fr-FR"),
+    "================================","Budget total : 700 €",
+    "Total dépensé : "+fmt(sum(txs)),"Restant : "+fmt(BUDGET-sum(txs)),"",
+    "--- PAR CATÉGORIE ---"];
+  Object.keys(CATS).forEach(function(id){
+    var s=sum(txs.filter(function(t){return t.category===id;}));
+    lines.push(CATS[id].label+" : "+fmt(s)+" / "+CATS[id].budget+"€");
+  });
+  lines.push("","--- TOUTES LES DÉPENSES ---");
+  txs.slice().reverse().forEach(function(t){
+    lines.push(t.date+" | "+CATS[t.category].label+" | "+t.label+" | "+fmt(t.amount));
+  });
+  var blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;a.download="Budget_"+currentMonth.replace(/ /g,"_")+".txt";a.click();
+  URL.revokeObjectURL(url);
+  document.getElementById("save-msg").textContent="📥 Export téléchargé !";
+  setTimeout(function(){document.getElementById("save-msg").textContent="";},3000);
+}
+
+function resetMonth(){
+  if(txs.length===0){alert("Aucune dépense ce mois.");return;}
+  if(!confirm("Passer au mois suivant ?\n\nLes dépenses de "+currentMonth+" restent archivées dans l'historique."))return;
+  txs=[];save(currentMonth,txs);
+  var sel=document.getElementById("month-select");
+  if(sel.selectedIndex<sel.options.length-1){
+    sel.selectedIndex+=1;
+    currentMonth=sel.value;
+    localStorage.setItem("current_month",currentMonth);
+    txs=load(currentMonth);
+  }
+  render();
+  document.getElementById("save-msg").textContent="✓ Nouveau mois démarré !";
+  setTimeout(function(){document.getElementById("save-msg").textContent="";},3000);
+}
 render();
 </script>
 </body>
